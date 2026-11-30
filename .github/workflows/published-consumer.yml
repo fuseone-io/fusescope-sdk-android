@@ -1,0 +1,38 @@
+name: published-consumer
+
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_version:
+        description: Published Android SDK version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify published coordinates and build the isolated consumer
+        env:
+          SDK_VERSION: ${{ inputs.sdk_version }}
+        run: python3 scripts/release_consumer.py --version "$SDK_VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: published-release-consumer
+          path: |
+            build/release-consumer/acceptance.json
+            build/release-consumer/dependencies.txt
+            build/release-consumer/buildEnvironment.txt
+          if-no-files-found: error
