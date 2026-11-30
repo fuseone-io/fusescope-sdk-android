@@ -1,52 +1,54 @@
 name: release
 
-# Manual only, and inert until the Maven Central credentials exist: the job runs only when the
-# MAVEN_CENTRAL_ENABLED variable of the maven-central environment is true. See README › Releasing.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to publish, e.g. 0.1.0
+        description: Published SDK version to diagnose
         required: true
         type: string
 
-permissions:
-  contents: read
-  id-token: write
-  attestations: write
+permissions: {}
 
 jobs:
-  release:
-    if: vars.MAVEN_CENTRAL_ENABLED == 'true'
+  central-deployment-status:
+    if: inputs.version == '1.0.0'
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     environment: maven-central
-    env:
-      ORG_GRADLE_PROJECT_VERSION_NAME: ${{ inputs.version }}
-      ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
-      ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
-      ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
-      ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
-      ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Check
+      - name: Read existing Central deployment states
+        env:
+          CENTRAL_USER: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         run: |
-          ./gradlew ktlintCheck lintRelease testDebugUnitTest checkLicense :sample:assembleRelease
-          ./gradlew -p gradle-plugin ktlintCheck test validatePlugins
-      - name: Publish to Maven Central
-        run: |
-          ./gradlew :sdk:publishAndReleaseToMavenCentral :compose:publishAndReleaseToMavenCentral --no-configuration-cache
-          ./gradlew -p gradle-plugin publishAndReleaseToMavenCentral --no-configuration-cache
-      - name: Build provenance (Sigstore)
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: |
-            sdk/build/outputs/aar/sdk-release.aar
-            compose/build/outputs/aar/compose-release.aar
-            gradle-plugin/build/libs/*.jar
-      - run: echo "Published io.fuseone.fusescope:android, io.fuseone.fusescope:android-compose and io.fuseone.fusescope:android-mappings-gradle-plugin ${{ inputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          from http.client import HTTPSConnection
+
+          username = os.environ["CENTRAL_USER"]
+          password = os.environ["CENTRAL_PASSWORD"]
+          token = base64.b64encode(f"{username}:{password}".encode()).decode()
+          for deployment in (
+              "62bfc7cd-9878-4d74-a732-18616ec0f0ed",
+              "3bba64e3-4d87-4f84-a483-2c4a10066c56",
+          ):
+              conn = HTTPSConnection("central.sonatype.com", timeout=20)
+              try:
+                  conn.request("POST", f"/api/v1/publisher/status?id={deployment}",
+                               headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
+                  response = conn.getresponse()
+                  if response.status != 200:
+                      raise RuntimeError(f"Central status HTTP {response.status} for {deployment}")
+                  status = json.load(response)
+              finally:
+                  conn.close()
+              print(json.dumps({
+                  "deploymentId": deployment,
+                  "deploymentState": status.get("deploymentState"),
+                  "purls": status.get("purls"),
+                  "errors": status.get("errors"),
+              }))
+          PY
