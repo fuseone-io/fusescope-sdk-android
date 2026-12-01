@@ -1,8 +1,43 @@
 # Android 1.0 stabilization audit
 
 Tracking: [RUM E / #189](https://github.com/fuseone-io/fusescope/issues/189).
-Baseline: SDK main `94649af`, after native level-1 acceptance. This audit prepares 1.0;
-it does not claim that 1.0 has been released or that all acceptance gates have passed.
+Baseline for the historical audit: SDK main `94649af`, after native level-1 acceptance.
+
+## Published Android 1.0 acceptance
+
+The [Maven Central release](https://github.com/fuseone-io/fusescope-sdk-android/actions/runs/46344257845)
+published the SDK, Compose, mappings plugin and plugin marker at version
+`1.0.0`. The [isolated consumer](https://github.com/fuseone-io/fusescope-sdk-android/actions/runs/46566348056)
+resolved all four coordinates from Maven Central and built the minified
+release sample. Publication and acceptance used SDK source
+`724a78725bef44f72e6b01602b1ea6b0e1d7bca3`.
+
+The first backend release with the app-start timeline, SDK support status
+and setup endpoint fixes is [v0.167.0](https://github.com/fuseone-io/fusescope/releases/tag/v0.167.0),
+source `2773c816ee39b61de78f43ce0c92b69a4d6ff07c`. The acceptance matrix used
+this exact published backend and collector 0.3.1:
+
+- Backend image `ghcr.io/fuseone-io/fusescope@sha256:52a69ce303497cb24cc62d63347e52e1532f5eda8ce8baff72f586180084141c`
+- Collector image `ghcr.io/fuseone-io/fusescope-collector@sha256:3856f022c2ac27369c3bb1224b8945940bd7d6f6a30fce0f59734584cfc4374b`
+
+| Android API | Negotiated TLS | Published SDK acceptance |
+|---|---|---|
+| 23 | TLS 1.2 | [Passed](https://github.com/fuseone-io/fusescope-sdk-android/actions/runs/46566358481) |
+| 28 | TLS 1.2 | [Passed](https://github.com/fuseone-io/fusescope-sdk-android/actions/runs/46566351248) |
+| 35 | TLS 1.3 | [Passed](https://github.com/fuseone-io/fusescope-sdk-android/actions/runs/46566356876) |
+
+All three runs reported SDK support as `supported`, verified the app-start
+timeline in the API and UI, completed five consent cycles, covered
+zero-sampling and rejected untrusted certificates and mismatched hostnames.
+Java and ANR stacks resolved through the R8 mapping from the minified sample.
+API 35 also recovered a native crash with 76 frames in Errors.
+The first API 23 attempt stopped during emulator reboot. Attempt 2 passed
+with the same SDK, backend and collector versions.
+
+The workflow artifacts contain the version manifests, dependency reports,
+acceptance JSON and screenshots. The [public setup guide update](https://github.com/fuseone-io/fusescope-docs/pull/28)
+records the released backend minimum and collector TLS settings.
+
 
 ## Public surface to preserve
 

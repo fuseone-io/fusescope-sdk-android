@@ -10,12 +10,11 @@ or later for the setup status and app-start session timeline.
 |---|---|
 | Android SDK, Compose, mappings plugin and plugin marker | One aligned release version: `1.0.0` |
 | Build toolchain | JDK 21, Gradle wrapper 9.7.1, AGP 9.4.0, Kotlin 2.4.10, compile SDK 37 |
-| Runtime | SDK/Compose minSdk 23; normal sample minSdk 26; candidate acceptance on AOSP APIs 23, 28 and 35 with test-host minSdk 23 |
+| Runtime | SDK/Compose minSdk 23; normal sample minSdk 26; published acceptance on AOSP APIs 23, 28 and 35 with test-host minSdk 23 |
 | OpenTelemetry | Android 1.7.0 (including its 1.7.0-alpha modules), Java 1.65.0, instrumentation 2.31.1 |
 | Compose | Sample BOM 2026.09.00; no promise of compatibility with other compiler/toolchain combinations |
 
-MinSdk is an API floor, not an acceptance matrix: the recorded source-candidate runs cover
-AOSP API 23, 28 and 35. Other API/device/provider variants were not directly tested.
+The published acceptance covers AOSP APIs 23, 28 and 35. See the [release audit](android-1.0-audit.md) for the tested devices and exact versions.
 Below API 26, configure core-library desugaring.
 Keep `android.useFullClasspathForDexingTransform=true` as in the repository properties.
 Native recovery requires API 30 for exit metadata and API 31 for available tombstone
