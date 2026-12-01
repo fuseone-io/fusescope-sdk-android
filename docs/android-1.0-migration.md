@@ -1,12 +1,12 @@
 # Android 1.0 migration and compatibility
 
-Status: preparation for [#189](https://github.com/fuseone-io/fusescope/issues/189).
-The published SDK is `0.1.0-beta.3`; **1.0.0 is not published yet**. The commands below
-prepare and verify the release candidate. They do not announce availability.
+This guide covers Android SDK 1.0.0 from Maven Central. Use the four aligned
+coordinates with [FuseScope v0.167.0](https://github.com/fuseone-io/fusescope/releases/tag/v0.167.0)
+or later for the setup status and app-start session timeline.
 
 ## Compatibility
 
-| Component | Candidate baseline / evidence |
+| Component | Configuration and evidence |
 |---|---|
 | Android SDK, Compose, mappings plugin and plugin marker | One aligned release version: `1.0.0` |
 | Build toolchain | JDK 21, Gradle wrapper 9.7.1, AGP 9.4.0, Kotlin 2.4.10, compile SDK 37 |
@@ -26,15 +26,13 @@ frames. ELF/DWARF symbolication remains separate work (#188/#191).
 | Existing Android sessions, views, errors and per-build mappings | Existing beta.3 contract: server 0.156.0+; see README for older beta constraints |
 | Native frames and grouping | Server 0.159.0-beta.2; accepted with published Maven beta.3 |
 | App-start storage | Accepted with published Maven beta.3 and server 0.159.0-beta.2 |
-| Android 1.0 setup support classification | Backend containing [PR #343](https://github.com/fuseone-io/fusescope/pull/343); stable 1.0.x range, **released minimum pending** |
-| App-start session timeline | Backend containing [PR #313](https://github.com/fuseone-io/fusescope/pull/313); accepted from source, **no released minimum version assigned yet** |
+| Android 1.0 setup support classification | Server 0.167.0, including [PR #450](https://github.com/fuseone-io/fusescope/pull/450) for stable 1.0.x |
+| App-start session timeline | Server 0.167.0, including [PR #313](https://github.com/fuseone-io/fusescope/pull/313) |
 
 The full [source-build acceptance](https://github.com/fuseone-io/fusescope-sdk-android/actions/runs/41763544558)
 passed sessions, consent/sampling, Compose, privacy/propagation, native/Java/ANR/R8 and
-four UI checks. It used published beta.3, not published 1.0 artifacts. Replace the
-pending backend minimum with the actual release containing #313 and record a final
-1.0 acceptance run before closing #189. Do not infer that every server numerically
-newer than beta.2 contains #313.
+four UI checks with published beta.3. See the [release audit](android-1.0-audit.md)
+for the acceptance evidence and exact image identities.
 
 ## Collector migration (backend 0.159.0+)
 
@@ -87,11 +85,9 @@ on API 35 only. Source-candidate success does not replace published-Maven accept
 
 Published beta.3 can intermittently close a TLS socket on main during withdrawal,
 throwing `NetworkOnMainThreadException` ([#336](https://github.com/fuseone-io/fusescope/issues/336)).
-The 1.0 source candidate moves exporter shutdown onto workers and preserves completion/
-failure results while leaving lifecycle cleanup unchanged. The source candidate passed
-five consent cycles and full real-collector/UI acceptance; the fix is not yet in a
-published SDK. Withdrawal/shutdown still flush pending data and should be invoked off
-main. Merely moving the caller off main did not avoid the upstream callback race.
+SDK 1.0 moves exporter shutdown onto workers and preserves completion
+and failure results. Invoke withdrawal and shutdown off the main thread
+because they flush pending data.
 
 ### Older Android transport gate
 
@@ -101,14 +97,13 @@ API 29 ([official protocol matrix](https://developer.android.com/reference/javax
 API 23–28 with the stock provider therefore cannot directly use that listener. API 35
 acceptance does not establish transport compatibility for that older range.
 
-Preserving older-device support needs an explicit approved transport strategy and
-on-device tests before the 1.0 compatibility claim is complete. No TLS downgrade,
-new provider dependency or minSdk change is made in this work. Record the decision
-under #189/#235; do not infer support from a successful compilation at minSdk 23.
+Use collector 0.3.1 or later and chart 0.161.1 or later with TLS 1.2 and
+ECDHE AEAD enabled for stock Android 6–9. Apply the same TLS setting to the
+public proxy endpoint. See the transport evidence above for the tested APIs.
 
 ## Migrating from beta.3
 
-1. When 1.0 is published, update SDK, optional Compose and optional mappings plugin
+1. Update SDK, optional Compose and optional mappings plugin
    together. Keep the plugin marker and implementation at the same version; resolve
    plugins from Maven Central in `pluginManagement.repositories`.
 2. Keep the existing facade, Compose APIs, constructor parameters and defaults.
@@ -160,11 +155,11 @@ Evidence is written under `build/release-consumer/` (`acceptance.json`,
 `release-consumer-candidate`. Local repository success proves packaging and consumption;
 Central availability and final real-backend 1.0 acceptance are separate release gates.
 
-## Release completion
+## Release verification
 
-Merge SDK PR #9 and backend PRs #313/#343; publish a backend containing both. Then
-record its exact version/source/digest, update this table and the public Android guide,
-publish aligned 1.0 artifacts with the existing manual release workflow, run the
-Central consumer verifier, and dispatch full strict acceptance against those published
-SDK/backend versions. Archive versions, dependency reports, acceptance JSON and screenshots.
-Keep #189 open until the published artifacts and acceptance evidence are available.
+The backend release includes #313, #335 and #450. The Maven release workflow
+publishes the four aligned coordinates. Run the Central consumer verifier and
+strict device acceptance with those published SDK/backend versions.
+
+Archive versions, dependency reports, acceptance JSON and screenshots in the
+[Android 1.0 audit](android-1.0-audit.md) and the [RUM roadmap](https://github.com/fuseone-io/fusescope/issues/182).
