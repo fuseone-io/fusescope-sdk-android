@@ -25,21 +25,21 @@ plugin. It follows `@fusescope/browser` and [ADR 0003](https://github.com/fuseon
 **Homologated, not mandatory.** This is the tested and recommended path, but FuseScope accepts any OTLP client.
 Clients configured by hand only need the attributes under [Data](#data).
 
-Status: `0.1.0-beta.3` is published. Android 1.0 stabilization is tracked in
-[#189](https://github.com/fuseone-io/fusescope/issues/189); the API audit and release gates are recorded in
-[`docs/android-1.0-audit.md`](docs/android-1.0-audit.md). Upstream instrumentation includes alpha components.
+Status: Android SDK `1.0.0`. Use FuseScope `0.167.0` or later for the setup support status and app-start
+session timeline. See the [API audit](docs/android-1.0-audit.md) for release evidence.
+Upstream instrumentation includes alpha components.
 
 ## Install
 
 ```kotlin
 // app/build.gradle.kts
 plugins {
-    id("io.fuseone.fusescope.android.mappings") version "0.1.0-beta.3" // optional, uploads R8 mappings
+    id("io.fuseone.fusescope.android.mappings") version "1.0.0" // optional, uploads R8 mappings
 }
 
 dependencies {
-    implementation("io.fuseone.fusescope:android:0.1.0-beta.3")
-    implementation("io.fuseone.fusescope:android-compose:0.1.0-beta.3") // optional, Compose and Navigation views
+    implementation("io.fuseone.fusescope:android:1.0.0")
+    implementation("io.fuseone.fusescope:android-compose:1.0.0") // optional, Compose and Navigation views
 }
 ```
 
@@ -254,14 +254,10 @@ backend URL today, the latter is the collector URL. The sample exposes
 `-Pfusescope.sample.mappingEndpoint=<backend-url>` for that separation. A shared hostname
 only works if the proxy routes these paths to their respective services.
 
-The published beta.3 has a confirmed intermittent consent-withdrawal crash with TLS
-collector connections ([#336](https://github.com/fuseone-io/fusescope/issues/336)).
-The correction in SDK PR #9 closes exporters on workers while preserving completion
-results; it has passed source-candidate acceptance, but is not yet published. Earlier
-backend-gateway beta acceptance does not establish compatibility for that TLS flow.
-Withdrawal/shutdown flush pending data, so invoke them off the main thread; the sample
-already does this. The fix is still required because upstream batch callbacks can
-otherwise close a TLS connection on main even when withdrawal started on a worker.
+Android SDK 1.0 fixes the TLS socket shutdown race during consent withdrawal
+in beta.3 by closing exporters on workers and preserving completion results.
+Withdrawal and shutdown flush pending data. Invoke them off the main thread.
+[Consent withdrawal correction #336](https://github.com/fuseone-io/fusescope/issues/336)
 
 ## Gateway contract
 
@@ -281,6 +277,7 @@ trusted by the consuming app. Do not disable certificate or hostname verificatio
 | 0.1.0-beta.1 | ≥ 0.155.0 | 1.7.0 | 1.65.0, instrumentation 2.31.1 |
 | 0.1.0-beta.2 | ≥ 0.156.0 (≥ 0.155.0 without per-build mappings) | 1.7.0 | 1.65.0, instrumentation 2.31.1 |
 | 0.1.0-beta.3 | ≥ 0.156.0 for existing signals; ≥ 0.159.0-beta.2 for native frames/grouping | 1.7.0 | 1.65.0, instrumentation 2.31.1 |
+| 1.0.0 | ≥ 0.167.0 for setup compatibility status and app-start timeline | 1.7.0 | 1.65.0, instrumentation 2.31.1 |
 
 **Transport requirement:** collector 0.3.1 can opt into TLS 1.2 with ECDHE AEAD
 suites (`tls.min_version: "1.2"`) for stock Android API 23–28. TLS 1.3 remains the
@@ -294,11 +291,9 @@ these are tested emulator results, not Maven 1.0 publication or a guarantee for 
 imply the ingest routes still exist on the backend in a newer release.
 
 The [Android 1.0 migration and compatibility guide](docs/android-1.0-migration.md)
-records the candidate toolchain, feature-specific backend requirements and aligned
-artifact verification. Version 1.0.0 is not published yet. App-start timeline support
-has passed source-build acceptance in backend PR #313; its backend release is pending. Android 1.0 setup support classification also needs
-[backend PR #343](https://github.com/fuseone-io/fusescope/pull/343), which recognizes
-the stable 1.0.x line; record the actual release containing both fixes before publication.
+records the toolchain, feature-specific backend requirements and aligned
+artifact verification. [Backend v0.167.0](https://github.com/fuseone-io/fusescope/releases/tag/v0.167.0)
+includes the app-start timeline and recognizes stable Android 1.0.x versions.
 
 ## Contributing
 
@@ -367,18 +362,21 @@ and run `python scripts/native_smoke.py`. It deliberately aborts the sample proc
 frames, the original session and no duplicate after relaunch. Native recovery starts in SDK `0.1.0-beta.3`, with FuseScope `0.159.0-beta.2` or later
 for parsed native frames and grouping. It is not available in SDK `0.1.0-beta.2`.
 
-The sample uses the SDK projects by default. To validate the actual Maven Central artifacts,
-build with `-Pfusescope.sample.sdkVersion=0.1.0-beta.3`. CI also checks this consumer path
-against the already published beta.3 before a new release. The manual `native-acceptance`
-workflow exercises a published SDK against a real isolated FuseScope and collector, then
-checks the native event in the Errors UI.
+The sample uses the SDK projects by default. Set
+`-Pfusescope.sample.sdkVersion=1.0.0` to consume the published SDK and Compose
+artifacts. The [published-consumer workflow](.github/workflows/published-consumer.yml)
+verifies the four coordinates and builds the isolated minified consumer.
 
-For complete Android beta/release acceptance, dispatch the same workflow with
-`full_acceptance=true`:
+Run the full published acceptance on each of APIs 23, 28 and 35. Pin the
+server release and image digest recorded in the [Android 1.0 audit](docs/android-1.0-audit.md).
+For example, on API 35:
 
 ```bash
 gh workflow run native-acceptance.yml --repo fuseone-io/fusescope-sdk-android \
-  --ref main -f sdk_version=0.1.0-beta.3 -f full_acceptance=true
+  --ref main -f android_api=35 -f sdk_version=1.0.0 -f full_acceptance=true \
+  -f require_app_start_timeline=true -f consent_cycles=5 -f collector_version=0.3.1 \
+  -f backend_ref=v0.167.0 \
+  -f backend_image=ghcr.io/fuseone-io/fusescope@sha256:52a69ce303497cb24cc62d63347e52e1532f5eda8ce8baff72f586180084141c
 ```
 
 Use `--ref` to select an acceptance branch before it is merged. The workflow creates isolated
@@ -392,14 +390,11 @@ set `backend_image=source` and `backend_ref` to its commit; the workflow builds 
 and records the image identity. With `full_acceptance=true`, `require_app_start_timeline=true` also
 requires the stored app start to appear with matching values/ratings in the session API and UI.
 
-Backend `0.159.0-beta.2` omits Android app starts from the timeline. The fix and real-sample acceptance
-are in [backend PR #313](https://github.com/fuseone-io/fusescope/pull/313), resolving
-[#312](https://github.com/fuseone-io/fusescope/issues/312) once merged and released. The existing beta.2
-acceptance remains reproducible with `collector_ingress=false` and explicit beta.2 backend ref/image, without the strict flag. See the [1.0 audit](docs/android-1.0-audit.md)
-for the accepted baselines and remaining publication gates.
-
-
-Acceptance defaults now target backend 0.159.0 and collector 0.1.0. Collector mode
+Backend `0.159.0-beta.2` omits Android app starts from the timeline. The
+fix from [backend PR #313](https://github.com/fuseone-io/fusescope/pull/313)
+shipped in `0.167.0`. The beta.2 run remains reproducible with
+`collector_ingress=false`, its original backend ref and digest, and
+`require_app_start_timeline=false`. Collector mode
 records image identity and proves the backend paths no longer accept OTLP; SDK events go
 to the collector while API queries/R8 uploads go to the backend. The emulator verifies
 the fixture certificate (including its bridge-IP SAN) using a test CA embedded only
@@ -418,4 +413,4 @@ coverage uses `all`. `consent_cycles=5` exercises repeated grant/withdraw/resume
 [Collector acceptance 42086331484](https://github.com/fuseone-io/fusescope-sdk-android/actions/runs/42086331484)
 passed all scenarios and four UI checks on API 35 with the corrected source candidate,
 collector 0.1.0 and backend source containing #313. See the audit for exact identities.
-Nothing was published by that run. API 23–28 transport remains a separate release gate.
+Nothing was published by that run. The later API 23–28 source-candidate evidence is recorded in the audit.
